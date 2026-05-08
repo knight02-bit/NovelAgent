@@ -18,8 +18,9 @@ from backend.agent.llm_provider import LLMProvider, LLMResponse, BaseLLMBackend
 from backend.agent.prompt_builder import PromptBuilder
 from backend.agent.mempalace_stub import MemoryStackStub, Entity, Relation
 from backend.agent.agent_core import AgentCore
+from tests.acceptance.utils import Timer
 
-
+timer = Timer()
 USE_MOCK = "--live" not in sys.argv
 
 
@@ -232,16 +233,22 @@ async def main() -> None:
     print(f"  NovelAgent 阶段 2 验收：LLM 接入与 Agent Core")
     print(f"  模式: {mode}")
     print("=" * 60)
+    timer.start()
 
-    await demo_prompt_builder()
-    await demo_mempalace_stub()
-    await demo_llm_provider()
-    await demo_agent_core()
-    await demo_causal_chain_integration()
+    with timer.measure("1. Prompt Builder"):
+        await demo_prompt_builder()
+    with timer.measure("2. MemPalace 桩"):
+        await demo_mempalace_stub()
+    with timer.measure("3. LLM Provider"):
+        await demo_llm_provider()
+    with timer.measure("4. Agent Core"):
+        await demo_agent_core()
+    with timer.measure("5. 因果链集成"):
+        await demo_causal_chain_integration()
 
     section("验收完成")
     print("  所有检查通过。阶段 2 LLM 接入与 Agent Core 就绪。")
-    print()
+    print(timer.summary())
 
 
 if __name__ == "__main__":

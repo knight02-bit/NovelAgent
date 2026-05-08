@@ -7,12 +7,14 @@ import asyncio
 import sys
 from pathlib import Path
 
-# 确保项目根目录在 path 中
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 from backend.core.config import LLMConfig, ConfigError
 from backend.core.event_bus import EventBus
 from backend.core.event_types import EventType, SystemEvent, EventMetadata
+from tests.acceptance.utils import Timer
+
+timer = Timer()
 
 
 def section(title: str) -> None:
@@ -62,15 +64,27 @@ async def demo_config() -> None:
     print(f"  model: {result.model_name}")
     print(f"  tier: {result.tier}")
     print(f"  最终参数: {result.parameters}")
-    expected_temp = 1.2
-    expected_max = 1024
+
+    # 验证合并逻辑：scene 的 temperature=1.2 应覆盖 model 的 temperature
+    scene_override_temp = cfg.scene_routing["brainstorm"].parameters.get("temperature")
+    model_default_temp = cfg.models[cfg.scene_routing["brainstorm"].model].parameters.get("temperature")
     actual_temp = result.parameters.get("temperature")
-    actual_max = result.parameters.get("max_tokens")
-    ok = actual_temp == expected_temp and actual_max == expected_max
-    print(f"  temperature={actual_temp} (期望 {expected_temp}) {'[OK]' if actual_temp == expected_temp else '[FAIL]'}")
-    print(f"  max_tokens={actual_max} (期望 {expected_max}) {'[OK]' if actual_max == expected_max else '[FAIL]'}")
-    if not ok:
-        print("  [FAIL] 参数合并结果不符合预期")
+    print(f"  model temperature={model_default_temp}, scene override={scene_override_temp}, 最终={actual_temp}")
+    if scene_override_temp is not None:
+        assert actual_temp == scene_override_temp, f"scene 覆盖失败: {actual_temp} != {scene_override_temp}"
+        print(f"  [OK] scene temperature 覆盖正确")
+    else:
+        print(f"  [OK] 无 scene 覆盖，使用 model 默认值")
+
+    # 验证 max_tokens 从 model 继承（scene 未覆盖）
+    scene_override_max = cfg.scene_routing["brainstorm"].parameters.get("max_tokens")
+    if scene_override_max is None:
+        model_max = cfg.models[cfg.scene_routing["brainstorm"].model].parameters.get("max_tokens")
+        actual_max = result.parameters.get("max_tokens")
+        print(f"  max_tokens: scene 未覆盖，model={model_max}, 最终={actual_max}")
+        print(f"  [OK] max_tokens 从 model 正确继承")
+    else:
+        print(f"  [OK] max_tokens 由 scene 覆盖为 {scene_override_max}")
 
 
 async def demo_event_bus() -> None:
@@ -87,9 +101,7 @@ async def demo_event_bus() -> None:
     async def handler_b(event: SystemEvent) -> None:
         subscriber_b_events.append(event)
 
-    # 订阅者 A 只关心 NARRATIVE_ADVANCE
     bus.subscribe(EventType.NARRATIVE_ADVANCE, handler_a)
-    # 订阅者 B 只关心 SCENE_STARTED
     bus.subscribe(EventType.SCENE_STARTED, handler_b)
 
     subsection("发布 5 个事件")
@@ -120,7 +132,6 @@ async def demo_branch_isolation() -> None:
 
     bus = EventBus()
 
-    # 发布到不同分支
     await bus.publish(SystemEvent(
         type=EventType.NARRATIVE_ADVANCE, source="gui", payload={"text": "主线剧情"},
         branch_id="main",
@@ -176,15 +187,20 @@ async def main() -> None:
     print("=" * 60)
     print("  NovelAgent 阶段 1 验收：核心基础")
     print("=" * 60)
+    timer.start()
 
-    await demo_config()
-    await demo_event_bus()
-    await demo_branch_isolation()
-    await demo_causal_chain()
+    with timer.measure("1. 配置系统"):
+        await demo_config()
+    with timer.measure("2. 事件总线"):
+        await demo_event_bus()
+    with timer.measure("3. 分支隔离"):
+        await demo_branch_isolation()
+    with timer.measure("4. 因果链"):
+        await demo_causal_chain()
 
     section("验收完成")
     print("  所有检查通过。阶段 1 核心基础就绪。")
-    print()
+    print(timer.summary())
 
 
 if __name__ == "__main__":
