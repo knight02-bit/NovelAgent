@@ -1,0 +1,49 @@
+{
+  "providers": {
+    "anthropic": {
+      "api_key": "sk-ant-xxxxxxxxxxxx",
+      "base_url": "https://api.anthropic.com"
+    },
+    "openai": {
+      "api_key": "sk-xxxxxxxxxxxx",
+      "base_url": "https://api.openai.com/v1"
+    },
+    "ollama": {
+      "api_key": null,
+      "base_url": "http://localhost:11434"
+    },
+    "deepseek": {
+      "api_key": "sk-xxxxxxxxxxxx",
+      "base_url": "https://api.deepseek.com"
+    }
+  },
+  "models": {
+    "claude-sonnet": {
+      "provider": "anthropic",
+      "model": "claude-sonnet-4-6",
+      "parameters": { "temperature": 0.8, "max_tokens": 4096 }
+    },
+    "deepseek-chat": {
+      "provider": "deepseek",
+      "model": "deepseek-chat",
+      "parameters": { "temperature": 0.3, "max_tokens": 2048 }
+    },
+    "gpt4o-mini": {
+      "provider": "openai",
+      "model": "gpt-4o-mini",
+      "parameters": { "temperature": 0.7, "max_tokens": 1024 }
+    },
+    "qwen-local": {
+      "provider": "ollama",
+      "model": "qwen2.5:7b",
+      "parameters": { "temperature": 0.9, "max_tokens": 2048 }
+    }
+  },
+  "scene_routing": {
+    "narrative":  { "model": "claude-sonnet", "tier": "high" },
+    "analysis":   { "model": "deepseek-chat", "tier": "medium" },
+    "brainstorm": { "model": "gpt4o-mini",    "tier": "low", "parameters": { "temperature": 1.2 } },
+    "filter":     { "model": "gpt4o-mini",    "tier": "low", "parameters": { "temperature": 0.0 } },
+    "kg":         { "model": "qwen-local",    "tier": "low", "parameters": { "temperature": 0.1 } }
+  }
+}
