@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 from backend.core.config import LLMConfig, ConfigError
 from backend.core.event_bus import EventBus
 from backend.core.event_types import EventType, SystemEvent, EventMetadata
-from tests.acceptance.utils import Timer
+from tests.acceptance.utils import Timer, format_causal_chain
 
 timer = Timer()
 
@@ -174,9 +174,7 @@ async def demo_causal_chain() -> None:
         await bus.publish(e)
 
     chain = bus.get_causal_chain(e4.id)
-    print(f"  从 NARRATIVE_OUTPUT 回溯因果链:")
-    for i, e in enumerate(chain):
-        print(f"    [{i}] {e.type.value} (source={e.source})")
+    print(format_causal_chain(chain))
 
     assert len(chain) == 4
     assert chain[-1].type == EventType.CHAPTER_PLANNING

@@ -18,7 +18,7 @@ from backend.agent.llm_provider import LLMProvider, LLMResponse, BaseLLMBackend
 from backend.agent.prompt_builder import PromptBuilder
 from backend.agent.mempalace_stub import MemoryStackStub, Entity, Relation
 from backend.agent.agent_core import AgentCore
-from tests.acceptance.utils import Timer
+from tests.acceptance.utils import Timer, format_causal_chain
 
 timer = Timer()
 USE_MOCK = "--live" not in sys.argv
@@ -182,7 +182,7 @@ async def demo_agent_core() -> None:
         print(f"  输出事件类型: {result.type.value}")
         print(f"  使用模型: {result.payload.get('model')}")
         print(f"  叙事文本长度: {len(result.payload.get('text', ''))} chars")
-        text_preview = result.payload.get("text", "")[:150]
+        text_preview = result.payload.get("text", "")[:]
         print(f"  文本预览: {text_preview}...")
         print(f"  input_tokens: {result.metadata.get('input_tokens')}")
         print(f"  output_tokens: {result.metadata.get('output_tokens')}")
@@ -219,9 +219,7 @@ async def demo_causal_chain_integration() -> None:
 
     if e4:
         chain = bus.get_causal_chain(e4.id)
-        print(f"  因果链长度: {len(chain)}")
-        for i, e in enumerate(chain):
-            print(f"    [{i}] {e.type.value} (source={e.source})")
+        print(format_causal_chain(chain))
         print("  [OK] 因果链完整")
     else:
         print("  [FAIL] 第二步未产生输出")
