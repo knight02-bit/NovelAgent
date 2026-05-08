@@ -48,14 +48,14 @@
 
 ### 阶段 3：事件存储与知识图谱 (Event Store + KG)
 **目标：** 实现事件 DAG 存储和知识图谱 CRUD
-- [ ] 事件存储 DAG：EventNode 链式存储、分支创建/切换、按分支/时间查询
-- [ ] 快照机制：BranchSnapshot、定期打快照、增量重放恢复状态
-- [ ] 知识图谱：6 种实体类型 CRUD（character/location/item/faction/event_marker/concept）
-- [ ] 关系管理：带时间窗口的关系（valid_from/valid_to）、关系类型枚举
-- [ ] L0-L3 记忆栈：与 MemPalace 集成（或自实现简化版）、升降级策略
-- [ ] 世界观版本管理：WorldState 快照、变更集存储、版本回溯
-- [ ] 验收脚本：`python -m tests.acceptance.phase3_demo`
-- **状态：** pending
+- [x] 事件存储 DAG：EventNode 链式存储、分支创建/切换、按分支/时间查询
+- [x] 快照机制：BranchSnapshot、定期打快照、增量重放恢复状态
+- [x] 知识图谱：6 种实体类型 CRUD（character/location/item/faction/event_marker/concept）
+- [x] 关系管理：带时间窗口的关系（valid_from/valid_to）、关系类型枚举
+- [x] L0-L3 记忆栈：与 MemPalace 集成（或自实现简化版）、升降级策略
+- [x] 世界观版本管理：WorldState 快照、变更集存储、版本回溯
+- [x] 验收脚本：`python -m tests.acceptance.phase3_demo`
+- **状态：** complete ✅
 - **验收标准：**
   - `python -m tests.acceptance.phase3_demo` 输出：
     1. 创建 main 分支，写入 10 个事件，打印事件链
