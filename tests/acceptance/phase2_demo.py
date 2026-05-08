@@ -1,6 +1,8 @@
 """阶段 2 验收脚本：LLM 接入与 Agent Core。
 
-运行方式：python -m tests.acceptance.phase2_demo
+运行方式：
+  python -m tests.acceptance.phase2_demo           # 默认 mock 模式（秒级完成）
+  python -m tests.acceptance.phase2_demo --live     # 真实 API 调用（慢，需配置 API key）
 """
 
 import asyncio
@@ -12,10 +14,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 from backend.core.config import LLMConfig
 from backend.core.event_bus import EventBus
 from backend.core.event_types import EventType, SystemEvent
-from backend.agent.llm_provider import LLMProvider
+from backend.agent.llm_provider import LLMProvider, LLMResponse, BaseLLMBackend
 from backend.agent.prompt_builder import PromptBuilder
 from backend.agent.mempalace_stub import MemoryStackStub, Entity, Relation
 from backend.agent.agent_core import AgentCore
+
+
+USE_MOCK = "--live" not in sys.argv
 
 
 def section(title: str) -> None:
@@ -26,6 +31,30 @@ def section(title: str) -> None:
 
 def subsection(title: str) -> None:
     print(f"\n--- {title} ---")
+
+
+class MockBackend(BaseLLMBackend):
+    """即时返回的 mock 后端，用于快速验收。"""
+
+    async def generate(self, prompt: str, model: str, parameters: dict, system: str | None = None) -> LLMResponse:
+        return LLMResponse(
+            content=f"[MOCK-{model}] 这是一段模拟的叙事文本。张三踏上了修仙之路，来到了青云门。他遇到了李四，两人成为了师兄弟。在修炼的过程中，张三逐渐发现了自己的天赋。",
+            model=model,
+            provider="mock",
+            usage={"input_tokens": len(prompt) // 4, "output_tokens": 80},
+        )
+
+
+def make_provider(config_path: Path) -> LLMProvider:
+    """根据 --mock/--live 标志创建 LLM Provider。"""
+    cfg = LLMConfig(config_path)
+    if USE_MOCK:
+        # 用 mock 后端替换所有真实后端
+        provider = LLMProvider.__new__(LLMProvider)
+        provider._config = cfg
+        provider._backends = {name: MockBackend() for name in cfg.providers}
+        return provider
+    return LLMProvider(cfg)
 
 
 async def demo_prompt_builder() -> None:
@@ -58,17 +87,14 @@ async def demo_mempalace_stub() -> None:
 
     mem = MemoryStackStub()
 
-    # 设置 L0/L1
     mem.set_l0_world("修仙世界，灵气复苏，凡人可通过修炼获得力量。")
     mem.set_l1_chapter("第三章：青云门试炼。张三已入门三天。")
 
-    # 添加实体
     mem.add_entity(Entity(id="z3", type="character", name="张三", properties={"age": 16, "location": "青云门", "status": "外门弟子"}))
     mem.add_entity(Entity(id="ls", type="character", name="李四", properties={"age": 20, "location": "青云门", "faction": "青云门"}))
     mem.add_entity(Entity(id="qym", type="location", name="青云门", properties={"type": "门派", "significance": "天下第一大派"}))
     mem.add_entity(Entity(id="iron_sword", type="item", name="玄铁剑", properties={"owner": "无", "properties": "削铁如泥"}))
 
-    # 添加关系
     mem.add_relation(Relation(source_id="z3", target_id="qym", relation_type="belongs_to"))
     mem.add_relation(Relation(source_id="ls", target_id="qym", relation_type="belongs_to"))
 
@@ -78,7 +104,6 @@ async def demo_mempalace_stub() -> None:
     print(f"  实体总数: {mem.entity_count}")
     print(f"  关系总数: {mem.relation_count}")
 
-    # 语义查询
     subsection("查询 '张三' 相关实体")
     results = mem.query_relevant("张三在青云门修炼")
     for e in results:
@@ -101,30 +126,28 @@ async def demo_llm_provider() -> None:
     if not config_path.exists():
         config_path = root / "config" / "llm.json.example"
 
-    cfg = LLMConfig(config_path)
-    provider = LLMProvider(cfg)
+    provider = make_provider(config_path)
 
     scenes = ["narrative", "brainstorm", "analysis"]
-    for scene in scenes:
-        response = await provider.generate(f"测试 {scene} 场景", scene=scene)
+    tasks = [provider.generate(f"测试 {scene} 场景", scene=scene) for scene in scenes]
+    responses = await asyncio.gather(*tasks)
+    for scene, response in zip(scenes, responses):
         print(f"  {scene}: model={response.model}, provider={response.provider}, "
               f"tokens={response.usage['input_tokens']}+{response.usage['output_tokens']}")
-    print("  [OK] 场景路由正确")
+    print("  [OK] 场景路由正确" + ("（mock 模式）" if USE_MOCK else "（3 个场景并行调用）"))
 
 
 async def demo_agent_core() -> None:
     """演示 Agent Core 事件驱动循环。"""
     section("4. Agent Core 事件驱动循环")
 
-    # 初始化所有组件
     bus = EventBus()
     root = Path(__file__).resolve().parent.parent.parent
     config_path = root / "config" / "llm.json"
     if not config_path.exists():
         config_path = root / "config" / "llm.json.example"
 
-    cfg = LLMConfig(config_path)
-    llm = LLMProvider(cfg)
+    llm = make_provider(config_path)
 
     mem = MemoryStackStub()
     mem.set_l0_world("修仙世界，灵气复苏。")
@@ -135,7 +158,6 @@ async def demo_agent_core() -> None:
     agent = AgentCore(event_bus=bus, llm_provider=llm, memory=mem)
     agent.set_goals(["让张三离开家乡", "引入青云门的召唤"])
 
-    # 捕获输出事件
     output_events: list[SystemEvent] = []
 
     async def capture_output(event: SystemEvent) -> None:
@@ -144,7 +166,6 @@ async def demo_agent_core() -> None:
 
     bus.subscribe(EventType.NARRATIVE_OUTPUT, capture_output)
 
-    # 发送触发事件
     trigger = SystemEvent(
         type=EventType.NARRATIVE_ADVANCE,
         source="gui",
@@ -179,8 +200,7 @@ async def demo_causal_chain_integration() -> None:
     if not config_path.exists():
         config_path = root / "config" / "llm.json.example"
 
-    cfg = LLMConfig(config_path)
-    llm = LLMProvider(cfg)
+    llm = make_provider(config_path)
     mem = MemoryStackStub()
     mem.set_l0_world("修仙世界。")
     mem.set_l1_chapter("第二章。")
@@ -188,7 +208,6 @@ async def demo_causal_chain_integration() -> None:
 
     agent = AgentCore(event_bus=bus, llm_provider=llm, memory=mem)
 
-    # 模拟两步叙事
     e1 = SystemEvent(type=EventType.NARRATIVE_ADVANCE, source="gui", payload={"text": "张三开始修炼"}, branch_id="main")
     await bus.publish(e1)
     e2 = await agent.step(e1)
@@ -208,8 +227,10 @@ async def demo_causal_chain_integration() -> None:
 
 
 async def main() -> None:
+    mode = "MOCK（快速验收）" if USE_MOCK else "LIVE（真实 API）"
     print("=" * 60)
-    print("  NovelAgent 阶段 2 验收：LLM 接入与 Agent Core")
+    print(f"  NovelAgent 阶段 2 验收：LLM 接入与 Agent Core")
+    print(f"  模式: {mode}")
     print("=" * 60)
 
     await demo_prompt_builder()
