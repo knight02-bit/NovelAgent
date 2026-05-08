@@ -30,13 +30,13 @@
 
 ### 阶段 2：LLM 接入与 Agent 核心 (LLM + Agent Core)
 **目标：** 实现 LLM 多厂商接入和 Agent 事件驱动循环
-- [ ] LLM Provider：多厂商适配器（Anthropic/OpenAI/Ollama/DeepSeek）、配置驱动场景路由、参数合并
-- [ ] LLMResponse 结构化输出：actions 列表，支持解析为事件
-- [ ] Prompt Builder：四层 prompt 组装（系统身份 → L0 世界观 → L1 章节 → 当前事件）、cache_control 标记
-- [ ] Agent Core：事件驱动主循环（监听 → 拼装上下文 → LLM 推理 → 发出事件）
-- [ ] MemPalace 集成桩（MockMemoryStack，阶段 3 替换为真实实现）
-- [ ] 验收脚本：`python -m tests.acceptance.phase2_demo`
-- **状态：** pending
+- [x] LLM Provider：多厂商适配器（Anthropic/OpenAI/Ollama/DeepSeek）、配置驱动场景路由、参数合并
+- [x] LLMResponse 结构化输出：actions 列表，支持解析为事件
+- [x] Prompt Builder：四层 prompt 组装（系统身份 → L0 世界观 → L1 章节 → 当前事件）、cache_control 标记
+- [x] Agent Core：事件驱动主循环（监听 → 拼装上下文 → LLM 推理 → 发出事件）
+- [x] MemPalace 集成桩（MockMemoryStack，阶段 3 替换为真实实现）
+- [x] 验收脚本：`python -m tests.acceptance.phase2_demo`
+- **状态：** complete ✅
 - **验收标准：**
   - `python -m tests.acceptance.phase2_demo` 输出：
     1. LLM Provider 加载配置，打印各场景的路由信息（provider + model + 最终参数）

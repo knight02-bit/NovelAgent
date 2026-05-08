@@ -39,7 +39,7 @@
 | 阶段 | 验收脚本 | 运行日期 | 结果 | 备注 |
 |------|---------|---------|------|------|
 | 1 | `python -m tests.acceptance.phase1_demo` | 2026-05-08 | ✅ PASS | 19 测试通过，覆盖率 96% |
-| 2 | `python -m tests.acceptance.phase2_demo` | | | |
+| 2 | `python -m tests.acceptance.phase2_demo` | 2026-05-08 | ✅ PASS | 23 测试通过，真实 LLM 调用成功 |
 | 3 | `python -m tests.acceptance.phase3_demo` | | | |
 | 4 | `python -m tests.acceptance.phase4_demo` | | | |
 | 5 | `python -m tests.acceptance.phase5_demo` | | | |
